@@ -1,0 +1,17 @@
+adapters:
+  mock_perfect:
+    type: mock
+    profile: perfect
+  mock_degraded:
+    type: mock
+    profile: degraded
+  ollama_qwen25:
+    type: openai_compatible
+    base_url: http://localhost:11434/v1
+    model: qwen2.5:7b
+    timeout_seconds: 30.0
+  llamacpp_local:
+    type: openai_compatible
+    base_url: http://localhost:8080/v1
+    model: local-model
+    timeout_seconds: 30.0

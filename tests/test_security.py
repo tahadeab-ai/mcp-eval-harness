@@ -1,4 +1,4 @@
-"""Security tests for StdioTransport command allowlisting and OpenAICompatibleAdapter SSRF protection."""
+"""Security tests for StdioTransport allowlisting and OpenAICompatibleAdapter SSRF protection."""
 
 from __future__ import annotations
 
@@ -53,7 +53,9 @@ def test_openai_compatible_blocks_ssrf_urls(bad_url: str) -> None:
         OpenAICompatibleAdapter(base_url=bad_url)
 
 
-def test_openai_compatible_allows_explicitly_allowlisted_host(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_openai_compatible_allows_explicitly_allowlisted_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("MCP_EVAL_ALLOWED_BASE_URL_HOSTS", "10.0.0.5")
     adapter = OpenAICompatibleAdapter(base_url="http://10.0.0.5:8000/v1")
     assert adapter.base_url == "http://10.0.0.5:8000/v1"

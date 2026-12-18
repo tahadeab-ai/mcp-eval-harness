@@ -19,7 +19,6 @@ from mcp_eval.core.contracts import (
     ToolCallRequest,
 )
 
-
 DEFAULT_ALLOWED_BASE_URL_HOSTS: frozenset[str] = frozenset(
     {
         "localhost",
@@ -44,7 +43,9 @@ def validate_base_url(
     """Validate base_url against an explicit host allowlist to prevent SSRF."""
     parsed = urlparse(base_url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError(f"Invalid base_url {base_url!r}: must use http or https with a valid host.")
+        raise ValueError(
+            f"Invalid base_url {base_url!r}: must use http or https with a valid host."
+        )
 
     host = parsed.hostname.lower()
     env_allowed = {
@@ -67,7 +68,14 @@ def validate_base_url(
             "Configure MCP_EVAL_ALLOWED_BASE_URL_HOSTS or pass allowed_hosts to permit it."
         ) from None
 
-    if ip.is_link_local or ip.is_private or ip.is_loopback or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+    if (
+        ip.is_link_local
+        or ip.is_private
+        or ip.is_loopback
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    ):
         raise ValueError(f"Blocked non-public IP address in base_url: {host!r}")
     raise ValueError(
         f"Untrusted base_url IP {host!r}. "

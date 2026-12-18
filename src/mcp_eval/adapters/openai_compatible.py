@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import time
-from typing import Any
+from typing import Any, Iterable
+from urllib.parse import urlparse
 
 import httpx
 
@@ -16,6 +18,61 @@ from mcp_eval.core.contracts import (
     TaskSpec,
     ToolCallRequest,
 )
+
+
+DEFAULT_ALLOWED_BASE_URL_HOSTS: frozenset[str] = frozenset(
+    {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+        "api.openai.com",
+        "api.anthropic.com",
+        "generativelanguage.googleapis.com",
+        "api.together.xyz",
+        "api.groq.com",
+        "openrouter.ai",
+        "api.mistral.ai",
+    }
+)
+
+
+def validate_base_url(
+    base_url: str,
+    *,
+    allowed_hosts: Iterable[str] | None = None,
+) -> str:
+    """Validate base_url against an explicit host allowlist to prevent SSRF."""
+    parsed = urlparse(base_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError(f"Invalid base_url {base_url!r}: must use http or https with a valid host.")
+
+    host = parsed.hostname.lower()
+    env_allowed = {
+        item.strip().lower()
+        for item in os.environ.get("MCP_EVAL_ALLOWED_BASE_URL_HOSTS", "").split(",")
+        if item.strip()
+    }
+    effective_allowlist = set(DEFAULT_ALLOWED_BASE_URL_HOSTS) | env_allowed
+    if allowed_hosts is not None:
+        effective_allowlist.update(h.strip().lower() for h in allowed_hosts if h.strip())
+
+    if host in effective_allowlist:
+        return base_url.rstrip("/")
+
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        raise ValueError(
+            f"Untrusted base_url host {host!r}. "
+            "Configure MCP_EVAL_ALLOWED_BASE_URL_HOSTS or pass allowed_hosts to permit it."
+        ) from None
+
+    if ip.is_link_local or ip.is_private or ip.is_loopback or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+        raise ValueError(f"Blocked non-public IP address in base_url: {host!r}")
+    raise ValueError(
+        f"Untrusted base_url IP {host!r}. "
+        "Configure MCP_EVAL_ALLOWED_BASE_URL_HOSTS or pass allowed_hosts to permit it."
+    )
 
 
 class OpenAICompatibleAdapter(BaseAdapter):
@@ -30,8 +87,9 @@ class OpenAICompatibleAdapter(BaseAdapter):
         api_key_env: str = "OPENAI_API_KEY",
         timeout_seconds: float = 30.0,
         capabilities: ModelCapabilities | None = None,
+        allowed_hosts: Iterable[str] | None = None,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = validate_base_url(base_url, allowed_hosts=allowed_hosts)
         self.model = model
         self.api_key = os.environ.get(api_key_env, "local-no-key-required")
         self.timeout_seconds = timeout_seconds

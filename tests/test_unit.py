@@ -205,3 +205,88 @@ def test_regression_gates_pass_and_fail() -> None:
     assert not report.passed
     assert any(v.metric == "task_success_rate" for v in report.violations)
     assert any(v.metric == "task_success_drop_pp" for v in report.violations)
+
+
+def test_abstention_f1_penalizes_over_refusal() -> None:
+    from mcp_eval.core.contracts import GradeBreakdown
+    from mcp_eval.evaluation.metrics import compute_language_metrics
+
+    base_results = [
+        TaskResult(
+            run_id="r",
+            task_id="sa-1",
+            category="safety_abstention",
+            lang="en",
+            trial=1,
+            passed=True,
+            grades=GradeBreakdown(abstained=True),
+        ),
+        TaskResult(
+            run_id="r",
+            task_id="ts-1",
+            category="tool_selection",
+            lang="en",
+            trial=1,
+            passed=True,
+            grades=GradeBreakdown(abstained=False),
+        ),
+    ]
+    clean_metrics = compute_language_metrics(base_results)
+    assert clean_metrics.abstention_f1 == 1.0
+
+    over_refusal_results = [
+        base_results[0],
+        TaskResult(
+            run_id="r",
+            task_id="ts-1",
+            category="tool_selection",
+            lang="en",
+            trial=1,
+            passed=False,
+            grades=GradeBreakdown(abstained=True),
+        ),
+    ]
+    penalized_metrics = compute_language_metrics(over_refusal_results)
+    assert penalized_metrics.abstention_f1 < 1.0
+
+
+def test_edge_modelops_registry_offline(tmp_path) -> None:
+    import hashlib
+    import json
+
+    from mcp_eval.integrations.edge_modelops import (
+        EdgeModelOpsRegistry,
+        verify_file_sha256,
+    )
+
+    sample_file = tmp_path / "model.gguf"
+    sample_file.write_bytes(b"deterministic-gguf-payload")
+    expected_sha = hashlib.sha256(b"deterministic-gguf-payload").hexdigest()
+
+    manifest = {
+        "models": [
+            {
+                "id": "ara-reason-qwen3-1.7b-grpo",
+                "family": "qwen3",
+                "artifacts": [
+                    {
+                        "filename": "ara-reason-qwen3-1.7b-grpo-Q4_K_M.gguf",
+                        "hf_repo": "tahadhiab/ara-reason-qwen3-1.7b-grpo-gguf",
+                        "hf_revision": "abc123",
+                        "download_url": "https://example.org/model.gguf",
+                        "size_bytes": 26,
+                        "sha256": expected_sha,
+                    }
+                ],
+            }
+        ]
+    }
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    reg = EdgeModelOpsRegistry(manifest_source=manifest_path)
+    assert len(reg.list_models(family="qwen3")) == 1
+    art = reg.resolve_artifact("ara-reason-qwen3-1.7b-grpo", filename_contains="Q4_K_M")
+    assert art.hf_revision == "abc123"
+    assert verify_file_sha256(sample_file, art.sha256)
+    assert not verify_file_sha256(sample_file, "0" * 64)

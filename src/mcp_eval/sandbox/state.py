@@ -114,6 +114,45 @@ FIXTURES: dict[str, dict[str, Any]] = {
             "runbook.md": "# Incident Runbook\n1. Check logs.\n2. Escalate to on-call.\n",
         },
     },
+    "contacts_ar_v1": {
+        "contacts": [
+            {
+                "id": "ع-٠٠١",
+                "name": "ليلى حسن",
+                "email": "layla.hassan@example.org",
+                "role": "قائدة الهندسة",
+                "team": "المنصة",
+            },
+            {
+                "id": "ع-٠٠٢",
+                "name": "عمر منصور",
+                "email": "omar.mansour@example.org",
+                "role": "مهندس أمن المعلومات",
+                "team": "فريق الأمن",
+            },
+            {
+                "id": "ع-٠٠٣",
+                "name": "نادية الفارسي",
+                "email": "nadia.alfarsi@example.org",
+                "role": "مديرة المنتج",
+                "team": "النواة",
+            },
+        ],
+        "tasks": [
+            {
+                "id": "م-٠٠١",
+                "title": "مراجعة خطة الربع الأول",
+                "assignee": "نادية الفارسي",
+                "due_date": "2026-01-15",
+                "status": "open",
+            }
+        ],
+        "notes": {
+            "ملاحظات_الفريق.md": (
+                "# ملاحظات الفريق\nاجتماع الفريق الأسبوعي كل يوم اثنين الساعة ٠٩:٠٠ صباحاً.\n"
+            ),
+        },
+    },
 }
 
 

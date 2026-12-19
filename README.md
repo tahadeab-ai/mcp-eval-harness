@@ -25,8 +25,12 @@ flowchart LR
 ```bash
 pip install -e ".[dev]"
 
-# 1. Validate the 25-pair (50-case) bilingual benchmark suite
+# 1. Validate the bilingual benchmark suites (50-case core + 20-case pure-Arabic)
 mcp-eval validate-suite benchmarks/core_bilingual_v1.yaml
+mcp-eval validate-suite benchmarks/arabic_pure_v1.yaml
+
+# 2. List pinned GGUF models from edge-modelops-registry
+mcp-eval list-registry-models
 
 # 2. Run offline deterministic evaluation
 mcp-eval run --suite benchmarks/core_bilingual_v1.yaml --adapter mock --profile perfect --out runs/baseline
@@ -60,5 +64,5 @@ Every failed trial is deterministically attributed to a `failure_stage` (`model_
 
 ## Roadmap
 
-- **v0.1.0** (Current): Local-first MCP stdio/HTTP harness, 25-pair AR/EN suite, 4-layer deterministic grader, offline replay, quality gates, HTML/CSV/JSON reporting.
-- **v0.2.0**: Kaggle notebook runner integration, `edge-modelops-registry` export, and Hugging Face Leaderboard submission adapter.
+- **v0.1.0**: Local-first MCP stdio/HTTP harness, 25-pair AR/EN suite, 4-layer deterministic grader, offline replay, quality gates, HTML/CSV/JSON reporting.
+- **v0.2.0** (Current): Pure-Arabic entity suite (`benchmarks/arabic_pure_v1.yaml`), `tahadeab-ai/edge-modelops-registry` OTA manifest & SHA-256 verification (`mcp-eval list-registry-models`), and Kaggle T4x2 GPU evaluation pipeline (`kaggle/run_kaggle_eval.py`).

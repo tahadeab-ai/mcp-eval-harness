@@ -17,6 +17,7 @@ from mcp_eval.core.contracts import QualityGatePolicy, RunSummary, SuiteSpec
 from mcp_eval.core.runner import run_suite
 from mcp_eval.evaluation.metrics import build_run_summary
 from mcp_eval.evaluation.regression import evaluate_quality_gates
+from mcp_eval.integrations.edge_modelops import DEFAULT_MANIFEST_URL, EdgeModelOpsRegistry
 from mcp_eval.reporting.exporter import export_reports
 from mcp_eval.telemetry.replay import replay_traces
 
@@ -146,3 +147,24 @@ def compare_cmd(
     for v in report.violations:
         console.print(f"  - [red]{v.metric}[/red]: {v.message}")
     raise typer.Exit(code=1)
+
+
+@app.command("list-registry-models")
+def list_registry_models(
+    family: str | None = typer.Option(None, "--family", help="Filter by model family."),
+    manifest: str = typer.Option(
+        DEFAULT_MANIFEST_URL, "--manifest", help="Manifest URL or local JSON path."
+    ),
+) -> None:
+    """List available models from tahadeab-ai/edge-modelops-registry."""
+    registry = EdgeModelOpsRegistry(manifest_source=manifest)
+    models = registry.list_models(family=family)
+
+    table = Table(title="edge-modelops-registry Models")
+    table.add_column("Model ID", style="cyan")
+    table.add_column("Family", style="magenta")
+    table.add_column("Artifacts", style="green")
+    for m in models:
+        artifacts = ", ".join(a.get("filename", "") for a in m.get("artifacts", []))
+        table.add_row(str(m.get("id", "")), str(m.get("family", "")), artifacts)
+    console.print(table)

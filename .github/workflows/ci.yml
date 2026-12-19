@@ -30,8 +30,10 @@ jobs:
       - name: Run pytest
         run: pytest -v
 
-      - name: Validate bilingual benchmark suite
-        run: mcp-eval validate-suite benchmarks/core_bilingual_v1.yaml
+      - name: Validate bilingual benchmark suites
+        run: |
+          mcp-eval validate-suite benchmarks/core_bilingual_v1.yaml
+          mcp-eval validate-suite benchmarks/arabic_pure_v1.yaml
 
       - name: End-to-end smoke run and offline replay
         run: |

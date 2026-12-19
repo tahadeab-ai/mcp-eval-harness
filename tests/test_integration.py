@@ -73,3 +73,14 @@ async def test_stdio_degraded_triggers_gates(tmp_path: Path) -> None:
     report = evaluate_quality_gates(summary, None, QualityGatePolicy())
     assert not report.passed
     assert len(report.violations) >= 1
+
+
+async def test_stdio_arabic_pure_v1_perfect(tmp_path: Path) -> None:
+    path = Path(__file__).resolve().parents[1] / "benchmarks" / "arabic_pure_v1.yaml"
+    suite = SuiteSpec.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    adapter = MockAdapter(profile="perfect")
+    out_dir = tmp_path / "arabic_pure_run"
+
+    results = await run_suite(suite=suite, adapter=adapter, out_dir=out_dir, k=1)
+    assert len(results) == 20  # 10 tasks x 2 languages
+    assert all(r.passed for r in results)

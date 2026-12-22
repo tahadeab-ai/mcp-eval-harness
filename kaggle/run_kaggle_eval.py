@@ -94,16 +94,23 @@ from mcp_eval.integrations.edge_modelops import (  # noqa: E402
 )
 
 
-def load_hf_token() -> str:
+def load_hf_token() -> str | None:
     """Safely load HF_TOKEN from Kaggle dataset secret or UserSecretsClient."""
     primary = Path("/kaggle/input/hf-token-secret/hf_token.txt")
     if primary.exists():
         return primary.read_text(encoding="utf-8").strip()
 
-    for match in sorted(glob.glob("/kaggle/input/hf-token-secret/*")):
-        p = Path(match)
-        if p.is_file():
-            return p.read_text(encoding="utf-8").strip()
+    for pattern in (
+        "/kaggle/input/hf-token-secret/**/*",
+        "/kaggle/input/**/*hf*token*",
+        "/kaggle/input/**/*HF*TOKEN*",
+    ):
+        for match in sorted(glob.glob(pattern, recursive=True)):
+            p = Path(match)
+            if p.is_file():
+                val = p.read_text(encoding="utf-8").strip()
+                if val:
+                    return val
 
     try:
         from kaggle_secrets import UserSecretsClient  # type: ignore[import-not-found]
@@ -118,7 +125,8 @@ def load_hf_token() -> str:
     if env_token:
         return env_token
 
-    raise RuntimeError("HF_TOKEN not found in Kaggle secrets or environment.")
+    print("[warn] HF_TOKEN not found; results will be saved to /kaggle/working/runs only.")
+    return None
 
 
 def download_from_registry(model_id: str, weights_dir: Path, quant_match: str = "Q4_K_M") -> Path:
@@ -284,7 +292,8 @@ def main() -> None:
                     ],
                     check=True,
                 )
-                upload_results_to_hf(out_dir, model_id, hf_token)
+                if hf_token:
+                    upload_results_to_hf(out_dir, model_id, hf_token)
         finally:
             server_proc.terminate()
             try:

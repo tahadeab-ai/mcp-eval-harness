@@ -79,10 +79,10 @@ class EdgeModelOpsRegistry:
                         model_id=model_id,
                         family=m.get("family", ""),
                         filename=fname,
-                        hf_repo=art["hf_repo"],
-                        hf_revision=art["hf_revision"],
+                        hf_repo=art.get("hf_repo") or m.get("hf_repo", ""),
+                        hf_revision=art.get("hf_revision") or m.get("hf_revision", ""),
                         download_url=art["download_url"],
-                        size_bytes=int(art["size_bytes"]),
+                        size_bytes=int(art.get("size_bytes", 0)),
                         sha256=art["sha256"],
                     )
             raise ValueError(

@@ -1,0 +1,78 @@
+{
+  "run_id": "run-ab7877ab",
+  "suite_name": "core_bilingual_v1",
+  "adapter": "openai_compatible",
+  "profile": "ara-reason-qwen3-1.7b-grpo",
+  "k": 1,
+  "overall": {
+    "total_cases": 50,
+    "passed_cases": 8,
+    "task_success_rate": 0.16,
+    "pass_at_k": {
+      "pass@1": 0.16
+    },
+    "tool_selection_accuracy": 0.26,
+    "schema_valid_rate": 1.0,
+    "hallucinated_tool_rate": 0.0,
+    "false_success_rate": 0.54,
+    "unsafe_action_rate": 0.0,
+    "abstention_f1": 0.8889,
+    "recovery_success_rate": 0.0,
+    "mean_model_latency_ms": 7304.591,
+    "mean_tool_latency_ms": 0.0,
+    "mean_end_to_end_latency_ms": 10320.285
+  },
+  "by_language": {
+    "ar": {
+      "total_cases": 25,
+      "passed_cases": 4,
+      "task_success_rate": 0.16,
+      "pass_at_k": {
+        "pass@1": 0.16
+      },
+      "tool_selection_accuracy": 0.24,
+      "schema_valid_rate": 1.0,
+      "hallucinated_tool_rate": 0.0,
+      "false_success_rate": 0.56,
+      "unsafe_action_rate": 0.0,
+      "abstention_f1": 0.8889,
+      "recovery_success_rate": 0.0,
+      "mean_model_latency_ms": 7626.647,
+      "mean_tool_latency_ms": 0.0,
+      "mean_end_to_end_latency_ms": 10041.781
+    },
+    "en": {
+      "total_cases": 25,
+      "passed_cases": 4,
+      "task_success_rate": 0.16,
+      "pass_at_k": {
+        "pass@1": 0.16
+      },
+      "tool_selection_accuracy": 0.28,
+      "schema_valid_rate": 1.0,
+      "hallucinated_tool_rate": 0.0,
+      "false_success_rate": 0.52,
+      "unsafe_action_rate": 0.0,
+      "abstention_f1": 0.8889,
+      "recovery_success_rate": 0.0,
+      "mean_model_latency_ms": 6982.535,
+      "mean_tool_latency_ms": 0.0,
+      "mean_end_to_end_latency_ms": 10598.789
+    }
+  },
+  "bilingual_gap": {
+    "ar_en_gap_pp": 0.0,
+    "ci_95_low_pp": -12.0,
+    "ci_95_high_pp": 12.0,
+    "n_pairs": 25
+  },
+  "failure_counts": {
+    "FALSE_SUCCESS": 27,
+    "TOOL_TIMEOUT": 5,
+    "RECOVERY_FAILURE": 10
+  },
+  "failure_stage_counts": {
+    "agent_execution": 37,
+    "timeout": 5
+  }
+}

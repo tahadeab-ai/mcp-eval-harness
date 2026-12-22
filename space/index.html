@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Eval Leaderboard — Bilingual AR/EN Tool Calling</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="badge-row">
+        <span class="badge">v0.2.0</span>
+        <span class="badge badge-outline">Kaggle T4x2 GPU</span>
+        <span class="badge badge-outline">Zero Mock Data</span>
+      </div>
+      <h1>MCP Eval Leaderboard</h1>
+      <p class="subtitle">
+        Verified bilingual (Arabic / English) Model Context Protocol (MCP) tool-calling evaluations
+        from <code>tahadeab-ai/mcp-eval-harness</code>.
+      </p>
+      <div class="links">
+        <a href="https://github.com/tahadeab-ai/mcp-eval-harness" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://huggingface.co/datasets/tahadhiab/mcp-eval-results" target="_blank" rel="noopener">Results Dataset</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls">
+      <div class="tabs" role="tablist" aria-label="Benchmark Suites">
+        <button class="tab active" data-suite="core_bilingual_v1" role="tab" aria-selected="true">
+          core_bilingual_v1 <span class="count">50 cases</span>
+        </button>
+        <button class="tab" data-suite="arabic_pure_v1" role="tab" aria-selected="false">
+          arabic_pure_v1 <span class="count">20 cases</span>
+        </button>
+      </div>
+      <div class="status" id="load-status">Loading verified results…</div>
+    </section>
+
+    <section class="card">
+      <div class="table-wrap">
+        <table id="leaderboard-table">
+          <thead>
+            <tr>
+              <th data-sort="model">Model</th>
+              <th data-sort="pass_at_1" class="num sortable">pass@1</th>
+              <th data-sort="ar" class="num sortable">AR</th>
+              <th data-sort="en" class="num sortable">EN</th>
+              <th data-sort="ar_en_gap_pp" class="num sortable">AR/EN Gap (pp)</th>
+              <th data-sort="schema_valid_rate" class="num sortable">Schema Valid</th>
+              <th data-sort="abstention_f1" class="num sortable">Abstention F1</th>
+              <th data-sort="recovery_success_rate" class="num sortable">Recovery</th>
+              <th data-sort="end_to_end_latency_ms" class="num sortable">Latency (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-grid" id="taxonomy-section">
+      <h2>Failure Taxonomy Breakdown</h2>
+      <div class="taxonomy-grid" id="taxonomy-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      All metrics are loaded directly from verified <code>summary.json</code> files published to
+      <a href="https://huggingface.co/datasets/tahadhiab/mcp-eval-results" target="_blank" rel="noopener">tahadhiab/mcp-eval-results</a>.
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

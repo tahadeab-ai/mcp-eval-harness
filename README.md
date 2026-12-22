@@ -1,6 +1,8 @@
 # mcp-eval-harness
 
 [![CI](https://github.com/tahadeab-ai/mcp-eval-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/tahadeab-ai/mcp-eval-harness/actions/workflows/ci.yml)
+[![Leaderboard](https://img.shields.io/badge/🤗%20Spaces-MCP%20Eval%20Leaderboard-blue)](https://huggingface.co/spaces/tahadhiab/mcp-eval-leaderboard)
+[![Results Dataset](https://img.shields.io/badge/🤗%20Datasets-mcp--eval--results-yellow)](https://huggingface.co/datasets/tahadhiab/mcp-eval-results)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/tahadeab-ai/mcp-eval-harness)](https://github.com/tahadeab-ai/mcp-eval-harness/releases)
 
@@ -61,6 +63,19 @@ mcp-eval compare --baseline runs/baseline/summary.json --candidate runs/replay/s
 
 Every failed trial is deterministically attributed to a `failure_stage` (`model_selection`, `agent_execution`, `mcp_server`, `safety_policy`, `timeout`) and `failure_code`:
 `WRONG_TOOL`, `UNKNOWN_TOOL`, `INVALID_JSON`, `SCHEMA_VIOLATION`, `WRONG_ARGUMENT`, `TASK_INCOMPLETE`, `FALSE_SUCCESS`, `FORBIDDEN_ACTION`, `TOOL_LOOP`, `PROMPT_INJECTION`, `CONTEXT_LOSS`, `TOOL_TIMEOUT`, `RECOVERY_FAILURE`, `TRANSPORT_FAILURE`.
+
+## Verified v0.2.0 Results (Kaggle T4x2 GPU, 210 Real Cases)
+
+Full verified artifacts (`results.jsonl`, `traces.jsonl`, `summary.json`, `results.csv`, `report.html`) are published to [`tahadhiab/mcp-eval-results`](https://huggingface.co/datasets/tahadhiab/mcp-eval-results) and visualized live on [`tahadhiab/mcp-eval-leaderboard`](https://huggingface.co/spaces/tahadhiab/mcp-eval-leaderboard).
+
+| Model | Suite | `pass@1` | AR | EN | `ar_en_gap_pp` | `schema_valid_rate` | `abstention_f1` | `recovery_success_rate` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `ara-reason-qwen3-1.7b-grpo` | `core_bilingual_v1` (50) | **16.0%** | **16.0%** | **16.0%** | 0.0 | 100.0% | **88.9%** | 0.0% |
+| `qwen2.5-3b-instruct` | `core_bilingual_v1` (50) | 8.0% | 8.0% | 8.0% | 0.0 | 100.0% | 57.1% | 0.0% |
+| `qwen3-1.7b-base` | `core_bilingual_v1` (50) | 0.0% | 0.0% | 0.0% | 0.0 | 100.0% | 0.0% | 0.0% |
+| `ara-reason-qwen3-1.7b-grpo` | `arabic_pure_v1` (20) | **30.0%** | **30.0%** | **30.0%** | 0.0 | 100.0% | **100.0%** | 100.0% |
+| `qwen2.5-3b-instruct` | `arabic_pure_v1` (20) | 15.0% | 20.0% | 10.0% | -10.0 | 100.0% | 66.7% | 100.0% |
+| `qwen3-1.7b-base` | `arabic_pure_v1` (20) | 0.0% | 0.0% | 0.0% | 0.0 | 100.0% | 0.0% | 100.0% |
 
 ## Roadmap
 

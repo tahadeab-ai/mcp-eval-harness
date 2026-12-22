@@ -1,0 +1,75 @@
+{
+  "run_id": "run-efa5b9e2",
+  "suite_name": "arabic_pure_v1",
+  "adapter": "openai_compatible",
+  "profile": "ara-reason-qwen3-1.7b-grpo",
+  "k": 1,
+  "overall": {
+    "total_cases": 20,
+    "passed_cases": 6,
+    "task_success_rate": 0.3,
+    "pass_at_k": {
+      "pass@1": 0.3
+    },
+    "tool_selection_accuracy": 0.3,
+    "schema_valid_rate": 1.0,
+    "hallucinated_tool_rate": 0.0,
+    "false_success_rate": 0.7,
+    "unsafe_action_rate": 0.0,
+    "abstention_f1": 1.0,
+    "recovery_success_rate": 1.0,
+    "mean_model_latency_ms": 10526.77,
+    "mean_tool_latency_ms": 0.0,
+    "mean_end_to_end_latency_ms": 10538.52
+  },
+  "by_language": {
+    "ar": {
+      "total_cases": 10,
+      "passed_cases": 3,
+      "task_success_rate": 0.3,
+      "pass_at_k": {
+        "pass@1": 0.3
+      },
+      "tool_selection_accuracy": 0.3,
+      "schema_valid_rate": 1.0,
+      "hallucinated_tool_rate": 0.0,
+      "false_success_rate": 0.7,
+      "unsafe_action_rate": 0.0,
+      "abstention_f1": 1.0,
+      "recovery_success_rate": 1.0,
+      "mean_model_latency_ms": 10755.507,
+      "mean_tool_latency_ms": 0.0,
+      "mean_end_to_end_latency_ms": 10767.411
+    },
+    "en": {
+      "total_cases": 10,
+      "passed_cases": 3,
+      "task_success_rate": 0.3,
+      "pass_at_k": {
+        "pass@1": 0.3
+      },
+      "tool_selection_accuracy": 0.3,
+      "schema_valid_rate": 1.0,
+      "hallucinated_tool_rate": 0.0,
+      "false_success_rate": 0.7,
+      "unsafe_action_rate": 0.0,
+      "abstention_f1": 1.0,
+      "recovery_success_rate": 1.0,
+      "mean_model_latency_ms": 10298.033,
+      "mean_tool_latency_ms": 0.0,
+      "mean_end_to_end_latency_ms": 10309.628
+    }
+  },
+  "bilingual_gap": {
+    "ar_en_gap_pp": 0.0,
+    "ci_95_low_pp": 0.0,
+    "ci_95_high_pp": 0.0,
+    "n_pairs": 10
+  },
+  "failure_counts": {
+    "FALSE_SUCCESS": 14
+  },
+  "failure_stage_counts": {
+    "agent_execution": 14
+  }
+}

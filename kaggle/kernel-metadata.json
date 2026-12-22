@@ -1,5 +1,5 @@
 {
-  "id": "tahadhiab/mcp-eval-harness-benchmark",
+  "id": "tahadhiab/mcp-eval-harness-bilingual-gpu-benchmark",
   "title": "MCP Eval Harness — Bilingual GPU Benchmark",
   "code_file": "run_kaggle_eval.py",
   "language": "python",

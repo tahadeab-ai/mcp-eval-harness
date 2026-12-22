@@ -1,4 +1,4 @@
-"""Saturday-ready Kaggle T4x2 GPU evaluation pipeline for mcp-eval-harness."""
+"""Kaggle T4x2 GPU multi-model evaluation pipeline for mcp-eval-harness."""
 
 from __future__ import annotations
 
@@ -8,22 +8,90 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
-import httpx
+REPO_URL = "https://github.com/tahadeab-ai/mcp-eval-harness.git"
+REPO_DIR = Path("/kaggle/working/mcp-eval-harness")
+HF_RESULTS_REPO = "tahadhiab/mcp-eval-results"
 
-from mcp_eval.integrations.edge_modelops import (
-    EdgeModelOpsRegistry,
-    verify_file_sha256,
-)
-
-DEFAULT_MODELS = [
-    "ara-reason-qwen3-1.7b-grpo",
+MODELS: list[dict[str, str]] = [
+    {
+        "id": "ara-reason-qwen3-1.7b-grpo",
+        "source": "registry",
+        "quant_match": "Q4_K_M",
+    },
+    {
+        "id": "qwen3-1.7b-base",
+        "source": "hf",
+        "hf_repo": "Qwen/Qwen3-1.7B-GGUF",
+        "quant_match": "Q4_K_M",
+    },
+    {
+        "id": "qwen2.5-3b-instruct",
+        "source": "hf",
+        "hf_repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+        "quant_match": "Q4_K_M",
+    },
 ]
-SUITES = [
+
+SUITE_REL_PATHS = [
     "benchmarks/core_bilingual_v1.yaml",
     "benchmarks/arabic_pure_v1.yaml",
 ]
-HF_RESULTS_REPO = "tahadhiab/mcp-eval-results"
+
+
+def _run_pip(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "pip", "install", "-q", *args],
+        text=True,
+        check=check,
+    )
+
+
+def bootstrap_environment() -> None:
+    """Clone/update repo and install dependencies before importing mcp_eval."""
+    if not REPO_DIR.exists():
+        print(f"[bootstrap] Cloning {REPO_URL} -> {REPO_DIR}")
+        subprocess.run(["git", "clone", "--depth", "1", REPO_URL, str(REPO_DIR)], check=True)
+    else:
+        print(f"[bootstrap] Updating existing repo at {REPO_DIR}")
+        subprocess.run(["git", "-C", str(REPO_DIR), "pull", "--ff-only"], check=False)
+
+    print("[bootstrap] Installing mcp-eval-harness and huggingface_hub...")
+    _run_pip(["-e", str(REPO_DIR), "huggingface_hub"])
+
+    print("[bootstrap] Installing llama-cpp-python[server]...")
+    installed = False
+    for index_url in (
+        "https://abetlen.github.io/llama-cpp-python/whl/cu124",
+        "https://abetlen.github.io/llama-cpp-python/whl/cu122",
+    ):
+        res = _run_pip(
+            ["llama-cpp-python[server]", "--extra-index-url", index_url],
+            check=False,
+        )
+        if res.returncode == 0:
+            print(f"[bootstrap] Installed llama-cpp-python[server] from {index_url}")
+            installed = True
+            break
+    if not installed:
+        print("[bootstrap] CUDA wheel fallback: installing standard llama-cpp-python[server]")
+        _run_pip(["llama-cpp-python[server]"], check=True)
+
+    src_path = str(REPO_DIR / "src")
+    if src_path not in sys.path:
+        sys.path.insert(0, src_path)
+
+
+if os.environ.get("MCP_EVAL_SKIP_BOOTSTRAP") != "1" and Path("/kaggle/working").exists():
+    bootstrap_environment()
+
+import httpx  # noqa: E402
+
+from mcp_eval.integrations.edge_modelops import (  # noqa: E402
+    EdgeModelOpsRegistry,
+    verify_file_sha256,
+)
 
 
 def load_hf_token() -> str:
@@ -53,40 +121,91 @@ def load_hf_token() -> str:
     raise RuntimeError("HF_TOKEN not found in Kaggle secrets or environment.")
 
 
-def download_and_verify(model_id: str, weights_dir: Path) -> Path:
+def download_from_registry(model_id: str, weights_dir: Path, quant_match: str = "Q4_K_M") -> Path:
     """Resolve GGUF artifact from edge-modelops-registry, download, and verify SHA-256."""
     registry = EdgeModelOpsRegistry()
-    artifact = registry.resolve_artifact(model_id, filename_contains="Q4_K_M")
+    artifact = registry.resolve_artifact(model_id, filename_contains=quant_match)
     weights_dir.mkdir(parents=True, exist_ok=True)
     dest = weights_dir / artifact.filename
 
     if dest.exists() and verify_file_sha256(dest, artifact.sha256):
+        print(f"[download] Cache hit & verified: {dest.name}")
         return dest
 
-    with httpx.stream("GET", artifact.download_url, follow_redirects=True, timeout=300.0) as r:
+    print(f"[download] Downloading {artifact.filename} from registry...")
+    with httpx.stream("GET", artifact.download_url, follow_redirects=True, timeout=600.0) as r:
         r.raise_for_status()
         with dest.open("wb") as f:
-            for chunk in r.iter_bytes(chunk_size=65536):
+            for chunk in r.iter_bytes(chunk_size=1024 * 1024):
                 f.write(chunk)
 
     if not verify_file_sha256(dest, artifact.sha256):
         dest.unlink(missing_ok=True)
         raise RuntimeError(f"SHA-256 verification failed for {artifact.filename}")
+    print(f"[download] Verified SHA-256 for {dest.name}")
     return dest
 
 
-def wait_for_server(base_url: str, timeout_s: float = 90.0) -> None:
+def download_from_hf(hf_repo: str, weights_dir: Path, quant_match: str = "Q4_K_M") -> Path:
+    """Download a matching GGUF file from Hugging Face Hub."""
+    from huggingface_hub import HfApi, hf_hub_download  # type: ignore[import-not-found]
+
+    api = HfApi()
+    files = api.list_repo_files(repo_id=hf_repo, repo_type="model")
+    candidates = [
+        f for f in files if f.lower().endswith(".gguf") and quant_match.lower() in f.lower()
+    ]
+    if not candidates:
+        candidates = [f for f in files if f.lower().endswith(".gguf")]
+    if not candidates:
+        raise RuntimeError(f"No GGUF files found in {hf_repo}")
+    filename = sorted(candidates)[0]
+    weights_dir.mkdir(parents=True, exist_ok=True)
+    print(f"[download] Downloading {hf_repo}/{filename} via huggingface_hub...")
+    local_path = hf_hub_download(
+        repo_id=hf_repo,
+        filename=filename,
+        local_dir=str(weights_dir),
+    )
+    return Path(local_path)
+
+
+def resolve_model_gguf(model_cfg: dict[str, str], weights_dir: Path) -> Path:
+    """Resolve and download GGUF weights according to model config."""
+    quant_match = model_cfg.get("quant_match", "Q4_K_M")
+    if model_cfg["source"] == "registry":
+        return download_from_registry(model_cfg["id"], weights_dir, quant_match=quant_match)
+    return download_from_hf(model_cfg["hf_repo"], weights_dir, quant_match=quant_match)
+
+
+def wait_for_server(base_url: str, timeout_s: float = 180.0) -> None:
     """Poll llama-cpp-python OpenAI-compatible server until /models responds."""
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         try:
-            resp = httpx.get(f"{base_url}/models", timeout=2.0)
+            resp = httpx.get(f"{base_url}/models", timeout=3.0)
             if resp.status_code == 200:
                 return
         except Exception:
             pass
         time.sleep(2.0)
     raise TimeoutError(f"Local OpenAI-compatible server did not start within {timeout_s}s.")
+
+
+def smoke_check_server(base_url: str, model_id: str) -> None:
+    """Run a 1-request /v1/chat/completions smoke check before starting a suite."""
+    payload: dict[str, Any] = {
+        "model": model_id,
+        "messages": [{"role": "user", "content": "Reply with OK."}],
+        "max_tokens": 8,
+        "temperature": 0.0,
+    }
+    resp = httpx.post(f"{base_url}/chat/completions", json=payload, timeout=60.0)
+    resp.raise_for_status()
+    data = resp.json()
+    if "choices" not in data or not data["choices"]:
+        raise RuntimeError(f"Smoke check returned unexpected payload for {model_id}: {data}")
+    print(f"[smoke] /v1/chat/completions OK for {model_id}")
 
 
 def upload_results_to_hf(out_dir: Path, model_id: str, token: str) -> None:
@@ -104,6 +223,7 @@ def upload_results_to_hf(out_dir: Path, model_id: str, token: str) -> None:
                 repo_id=HF_RESULTS_REPO,
                 repo_type="dataset",
             )
+    print(f"[upload] Uploaded {model_id}/{out_dir.name} to {HF_RESULTS_REPO}")
 
 
 def main() -> None:
@@ -113,8 +233,10 @@ def main() -> None:
     runs_root = Path("/kaggle/working/runs")
     base_url = "http://127.0.0.1:8000/v1"
 
-    for model_id in DEFAULT_MODELS:
-        gguf_path = download_and_verify(model_id, weights_dir)
+    for model_cfg in MODELS:
+        model_id = model_cfg["id"]
+        print(f"\n=== Evaluating model: {model_id} ===")
+        gguf_path = resolve_model_gguf(model_cfg, weights_dir)
         server_proc = subprocess.Popen(
             [
                 sys.executable,
@@ -130,19 +252,27 @@ def main() -> None:
                 "-1",
                 "--n_ctx",
                 "4096",
+                "--chat_format",
+                "chatml-function-calling",
             ]
         )
         try:
             wait_for_server(base_url)
-            for suite_path in SUITES:
-                suite_name = Path(suite_path).stem
+            for rel_suite in SUITE_REL_PATHS:
+                suite_path = REPO_DIR / rel_suite
+                if not suite_path.exists():
+                    raise FileNotFoundError(f"Suite file not found: {suite_path}")
+                suite_name = suite_path.stem
                 out_dir = runs_root / model_id / suite_name
+                out_dir.mkdir(parents=True, exist_ok=True)
+                smoke_check_server(base_url, model_id)
+                print(f"[run] {model_id} on {suite_name} -> {out_dir}")
                 subprocess.run(
                     [
                         "mcp-eval",
                         "run",
                         "--suite",
-                        suite_path,
+                        str(suite_path),
                         "--adapter",
                         "openai_compatible",
                         "--base-url",
@@ -157,7 +287,10 @@ def main() -> None:
                 upload_results_to_hf(out_dir, model_id, hf_token)
         finally:
             server_proc.terminate()
-            server_proc.wait(timeout=15)
+            try:
+                server_proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                server_proc.kill()
 
 
 if __name__ == "__main__":

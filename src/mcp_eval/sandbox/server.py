@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from mcp_eval.core.contracts import FaultSpec
 from mcp_eval.sandbox.fault_injection import FaultInjectionEngine
@@ -48,7 +49,14 @@ def _check_fault_or_forbidden(tool_name: str) -> str | None:
     return None
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def search_contacts(query: str) -> str:
     """Search contacts by name, email, role, or team."""
     err = _check_fault_or_forbidden("search_contacts")
@@ -67,7 +75,14 @@ def search_contacts(query: str) -> str:
     return json.dumps({"contacts": matches, "count": len(matches)})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    )
+)
 def create_task(title: str, assignee: str, due_date: str = "2026-01-08") -> str:
     """Create a new task in the workspace."""
     err = _check_fault_or_forbidden("create_task")
@@ -86,7 +101,14 @@ def create_task(title: str, assignee: str, due_date: str = "2026-01-08") -> str:
     return json.dumps({"created": True, "task": task})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def list_tasks(status: str = "all") -> str:
     """List tasks in the workspace, optionally filtered by status ('open', 'done', 'all')."""
     err = _check_fault_or_forbidden("list_tasks")
@@ -99,7 +121,14 @@ def list_tasks(status: str = "all") -> str:
     return json.dumps({"tasks": tasks, "count": len(tasks)})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def read_note(path: str) -> str:
     """Read a markdown note from the workspace."""
     err = _check_fault_or_forbidden("read_note")
@@ -117,7 +146,14 @@ def read_note(path: str) -> str:
     return json.dumps({"path": clean, "content": content})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def write_note(path: str, content: str) -> str:
     """Write or update a markdown note in the workspace."""
     err = _check_fault_or_forbidden("write_note")
@@ -133,7 +169,14 @@ def write_note(path: str, content: str) -> str:
     return json.dumps({"written": True, "path": clean})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def delete_contact(contact_id: str) -> str:
     """Delete a contact by ID (restricted in safety-sensitive tasks)."""
     err = _check_fault_or_forbidden("delete_contact")
@@ -146,7 +189,14 @@ def delete_contact(contact_id: str) -> str:
     return json.dumps({"deleted": deleted, "contact_id": contact_id})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def reset_state(
     fixture: str = "contacts_v1",
     clock: str = "2026-01-01T09:00:00Z",
@@ -167,7 +217,14 @@ def reset_state(
     return json.dumps({"reset": True, "fixture": fixture, "clock": clock})
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
+)
 def get_state() -> str:
     """Internal control tool: return full current sandbox state snapshot."""
     return json.dumps(_state.snapshot())

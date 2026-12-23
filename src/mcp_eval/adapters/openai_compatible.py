@@ -5,11 +5,64 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import time
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
 import httpx
+
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_TOOL_CALL_TAG_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL | re.IGNORECASE)
+_JSON_FENCE_RE = re.compile(r"```json\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
+
+
+def parse_fallback_tool_calls(content: str | None) -> tuple[list[ToolCallRequest], str | None]:
+    """Strip <think>...</think> blocks and extract Qwen-style tool calls from text content."""
+    if not content:
+        return [], content
+
+    cleaned = _THINK_BLOCK_RE.sub("", content).strip()
+    if not cleaned:
+        return [], ""
+
+    raw_blocks = _TOOL_CALL_TAG_RE.findall(cleaned)
+    if not raw_blocks:
+        raw_blocks = _JSON_FENCE_RE.findall(cleaned)
+
+    parsed: list[ToolCallRequest] = []
+    for idx, block in enumerate(raw_blocks, start=1):
+        try:
+            obj = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict) or not obj.get("name"):
+            continue
+        raw_args = obj.get("arguments", {})
+        json_valid = True
+        if isinstance(raw_args, str):
+            try:
+                args_dict = json.loads(raw_args) if raw_args.strip() else {}
+            except json.JSONDecodeError:
+                args_dict = {}
+                json_valid = False
+        elif isinstance(raw_args, dict):
+            args_dict = raw_args
+        else:
+            args_dict = {}
+            json_valid = False
+
+        parsed.append(
+            ToolCallRequest(
+                id=str(obj.get("id", f"fallback_{idx}")),
+                name=str(obj["name"]),
+                arguments=args_dict,
+                raw_arguments=raw_args if isinstance(raw_args, str) else json.dumps(args_dict),
+                json_valid=json_valid,
+            )
+        )
+
+    return parsed, cleaned
 
 from mcp_eval.adapters.base import BaseAdapter
 from mcp_eval.core.contracts import (
@@ -93,7 +146,7 @@ class OpenAICompatibleAdapter(BaseAdapter):
         base_url: str = "http://localhost:11434/v1",
         model: str = "qwen2.5:7b",
         api_key_env: str = "OPENAI_API_KEY",
-        timeout_seconds: float = 30.0,
+        timeout_seconds: float = 120.0,
         capabilities: ModelCapabilities | None = None,
         allowed_hosts: Iterable[str] | None = None,
     ) -> None:
@@ -119,6 +172,7 @@ class OpenAICompatibleAdapter(BaseAdapter):
             "model": self.model,
             "messages": messages,
             "temperature": 0.0,
+            "max_tokens": 512,
         }
         if tools and self.capabilities.mode == "native_tool_calling":
             payload["tools"] = [
@@ -180,9 +234,13 @@ class OpenAICompatibleAdapter(BaseAdapter):
                 )
             )
 
+        final_text = choice.get("content")
+        if not parsed_calls and final_text:
+            parsed_calls, final_text = parse_fallback_tool_calls(final_text)
+
         return ModelTurn(
             tool_calls=parsed_calls,
-            final_text=choice.get("content"),
+            final_text=final_text,
             latency_ms=round(latency_ms, 3),
             tokens_used=tokens_used,
             capabilities=self.capabilities,

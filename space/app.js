@@ -10,7 +10,7 @@ let sortKey = "pass_at_1";
 let sortDir = "desc";
 let cache = {};
 
-const fmtPct = (v) => (v === null || v === undefined ? "—" : `${(Number(v) * 100).toFixed(1)}%`);
+const fmtPct = (v) => (v === null || v === undefined ? "N/A" : `${(Number(v) * 100).toFixed(1)}%`);
 const fmtNum = (v, digits = 1) => (v === null || v === undefined ? "—" : Number(v).toFixed(digits));
 
 function extractRow(model, data) {

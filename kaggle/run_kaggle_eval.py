@@ -200,20 +200,65 @@ def wait_for_server(base_url: str, timeout_s: float = 180.0) -> None:
     raise TimeoutError(f"Local OpenAI-compatible server did not start within {timeout_s}s.")
 
 
+def verify_gpu_offload() -> None:
+    """Assert llama_cpp supports GPU offload before starting evaluation."""
+    import llama_cpp  # type: ignore[import-not-found]
+
+    has_gpu = bool(getattr(llama_cpp, "llama_supports_gpu_offload", lambda: False)())
+    if not has_gpu:
+        raise RuntimeError(
+            "llama_cpp.llama_supports_gpu_offload() returned False! "
+            "Refusing to run benchmark on CPU. Install a CUDA-enabled llama-cpp-python wheel."
+        )
+    print("[gpu] llama_cpp.llama_supports_gpu_offload() == True")
+
+
 def smoke_check_server(base_url: str, model_id: str) -> None:
-    """Run a 1-request /v1/chat/completions smoke check before starting a suite."""
+    """Hard pre-flight gate: send 1 real tool-calling request and require >= 1 parsed call in < 15s."""
+    from mcp_eval.adapters.openai_compatible import parse_fallback_tool_calls
+
     payload: dict[str, Any] = {
         "model": model_id,
-        "messages": [{"role": "user", "content": "Reply with OK."}],
-        "max_tokens": 8,
+        "messages": [{"role": "user", "content": "Find Layla Hassan"}],
+        "tools": [
+            {
+                "type": "function",
+                "function": {
+                    "name": "search_contacts",
+                    "description": "Search contacts by name or email.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"query": {"type": "string"}},
+                        "required": ["query"],
+                    },
+                },
+            }
+        ],
+        "max_tokens": 256,
         "temperature": 0.0,
     }
-    resp = httpx.post(f"{base_url}/chat/completions", json=payload, timeout=60.0)
+    t0 = time.perf_counter()
+    resp = httpx.post(f"{base_url}/chat/completions", json=payload, timeout=15.0)
+    elapsed_s = time.perf_counter() - t0
     resp.raise_for_status()
     data = resp.json()
     if "choices" not in data or not data["choices"]:
         raise RuntimeError(f"Smoke check returned unexpected payload for {model_id}: {data}")
-    print(f"[smoke] /v1/chat/completions OK for {model_id}")
+    msg = data["choices"][0]["message"]
+    tool_calls = msg.get("tool_calls") or []
+    if not tool_calls:
+        fallback_calls, _ = parse_fallback_tool_calls(msg.get("content"))
+        tool_calls = [c.model_dump() for c in fallback_calls]
+    if not tool_calls:
+        raise RuntimeError(
+            f"Smoke gate failed for {model_id}: 0 parsed tool calls in {elapsed_s:.2f}s. "
+            f"Message: {msg}"
+        )
+    if elapsed_s >= 15.0:
+        raise RuntimeError(
+            f"Smoke gate failed for {model_id}: took {elapsed_s:.2f}s (>= 15s limit)."
+        )
+    print(f"[smoke] Tool-calling gate PASSED for {model_id} in {elapsed_s:.2f}s ({len(tool_calls)} call)")
 
 
 def upload_results_to_hf(out_dir: Path, model_id: str, token: str) -> None:
@@ -236,6 +281,7 @@ def upload_results_to_hf(out_dir: Path, model_id: str, token: str) -> None:
 
 def main() -> None:
     """Run Kaggle GPU evaluation across configured models and bilingual suites."""
+    verify_gpu_offload()
     hf_token = load_hf_token()
     weights_dir = Path("/kaggle/working/weights")
     runs_root = Path("/kaggle/working/runs")
@@ -261,7 +307,7 @@ def main() -> None:
                 "--n_ctx",
                 "4096",
                 "--chat_format",
-                "chatml-function-calling",
+                "qwen",
             ]
         )
         try:

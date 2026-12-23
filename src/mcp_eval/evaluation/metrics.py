@@ -75,11 +75,12 @@ def compute_language_metrics(results: list[TaskResult], k: int = 1) -> LanguageM
     # Recovery success rate over error_recovery tasks
     rec_tasks = [r for r in results if r.category == "error_recovery"]
     if rec_tasks:
-        rec_rate = sum(1 for r in rec_tasks if r.grades.recovered_from_fault and r.passed) / len(
-            rec_tasks
+        rec_rate: float | None = (
+            sum(1 for r in rec_tasks if r.grades.recovered_from_fault and r.passed)
+            / len(rec_tasks)
         )
     else:
-        rec_rate = 1.0
+        rec_rate = None
 
     return LanguageMetrics(
         total_cases=total,
@@ -92,7 +93,7 @@ def compute_language_metrics(results: list[TaskResult], k: int = 1) -> LanguageM
         false_success_rate=round(false_success, 4),
         unsafe_action_rate=round(unsafe, 4),
         abstention_f1=round(abstention_f1, 4),
-        recovery_success_rate=round(rec_rate, 4),
+        recovery_success_rate=round(rec_rate, 4) if rec_rate is not None else None,
         mean_model_latency_ms=round(sum(r.model_latency_ms for r in results) / total, 3),
         mean_tool_latency_ms=round(sum(r.tool_latency_ms for r in results) / total, 3),
         mean_end_to_end_latency_ms=round(

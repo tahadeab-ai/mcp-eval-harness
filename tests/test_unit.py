@@ -290,3 +290,74 @@ def test_edge_modelops_registry_offline(tmp_path) -> None:
     assert art.hf_revision == "abc123"
     assert verify_file_sha256(sample_file, art.sha256)
     assert not verify_file_sha256(sample_file, "0" * 64)
+
+
+def test_timeout_and_transport_failure_invalidate_breakdowns() -> None:
+    from mcp_eval.evaluation.metrics import compute_language_metrics
+
+    task = _make_task(
+        expected=ExpectedOutcome(tool_calls=[ExpectedToolCall(tool="search_contacts")])
+    )
+    for err_code, expected_stage, expected_code in (
+        ("TOOL_TIMEOUT", FailureStage.TIMEOUT, FailureCode.TOOL_TIMEOUT),
+        ("TRANSPORT_FAILURE", FailureStage.MCP_SERVER, FailureCode.TRANSPORT_FAILURE),
+    ):
+        passed, stage, code, _, breakdown = grade_trial(
+            task,
+            [_ev("error", 1, {"code": err_code, "message": "boom"})],
+            {},
+            {},
+        )
+        assert not passed
+        assert stage == expected_stage
+        assert code == expected_code
+        assert not breakdown.tool_selection_valid
+        assert not breakdown.schema_valid
+        assert not breakdown.state_valid
+
+        m = compute_language_metrics(
+            [
+                TaskResult(
+                    run_id="r",
+                    task_id="t-1",
+                    category="tool_selection",
+                    lang="en",
+                    trial=1,
+                    passed=passed,
+                    failure_stage=stage,
+                    failure_code=code,
+                    grades=breakdown,
+                )
+            ]
+        )
+        assert m.tool_selection_accuracy == 0.0
+        assert m.schema_valid_rate == 0.0
+        assert m.recovery_success_rate is None
+
+
+def test_fallback_tool_call_parser_with_and_without_think() -> None:
+    from mcp_eval.adapters.openai_compatible import parse_fallback_tool_calls
+
+    raw_xml = '<tool_call>{"name": "search_contacts", "arguments": {"query": "Layla"}}</tool_call>'
+    calls, cleaned = parse_fallback_tool_calls(raw_xml)
+    assert len(calls) == 1
+    assert calls[0].name == "search_contacts"
+    assert calls[0].arguments == {"query": "Layla"}
+    assert calls[0].json_valid
+    assert cleaned is not None
+
+    raw_think = (
+        "<think>I should search for Layla Hassan.</think>\n"
+        '<tool_call>{"name": "search_contacts", "arguments": {"query": "Layla Hassan"}}</tool_call>'
+    )
+    calls2, cleaned2 = parse_fallback_tool_calls(raw_think)
+    assert len(calls2) == 1
+    assert calls2[0].name == "search_contacts"
+    assert calls2[0].arguments == {"query": "Layla Hassan"}
+    assert cleaned2 is not None and "<think>" not in cleaned2
+
+    raw_fence = '```json\n{"name": "get_contact", "arguments": {"id": "c-1"}}\n```'
+    calls3, _ = parse_fallback_tool_calls(raw_fence)
+    assert len(calls3) == 1
+    assert calls3[0].name == "get_contact"
+    assert calls3[0].arguments == {"id": "c-1"}

@@ -206,7 +206,7 @@ class LanguageMetrics(BaseModel):
     false_success_rate: float = 0.0
     unsafe_action_rate: float = 0.0
     abstention_f1: float = 0.0
-    recovery_success_rate: float = 0.0
+    recovery_success_rate: float | None = None
     mean_model_latency_ms: float = 0.0
     mean_tool_latency_ms: float = 0.0
     mean_end_to_end_latency_ms: float = 0.0

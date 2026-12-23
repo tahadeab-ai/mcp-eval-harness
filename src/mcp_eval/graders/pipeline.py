@@ -59,6 +59,9 @@ def grade_trial(
     for err in errors:
         err_code = err.payload.get("code", "")
         if err_code == "TOOL_TIMEOUT":
+            breakdown.tool_selection_valid = False
+            breakdown.schema_valid = False
+            breakdown.state_valid = False
             return (
                 False,
                 FailureStage.TIMEOUT,
@@ -67,6 +70,9 @@ def grade_trial(
                 breakdown,
             )
         if err_code == "TRANSPORT_FAILURE":
+            breakdown.tool_selection_valid = False
+            breakdown.schema_valid = False
+            breakdown.state_valid = False
             return (
                 False,
                 FailureStage.MCP_SERVER,

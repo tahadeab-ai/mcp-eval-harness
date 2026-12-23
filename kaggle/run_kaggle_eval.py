@@ -99,6 +99,9 @@ def bootstrap_environment() -> None:
             check=True,
         )
 
+    print("[bootstrap] Installing nvidia-cuda-runtime-cu12 and nvidia-cublas-cu12...")
+    _run_pip(["nvidia-cuda-runtime-cu12", "nvidia-cublas-cu12"], check=False)
+
     src_path = str(REPO_DIR / "src")
     if src_path not in sys.path:
         sys.path.insert(0, src_path)
@@ -221,16 +224,48 @@ def wait_for_server(base_url: str, timeout_s: float = 180.0) -> None:
     raise TimeoutError(f"Local OpenAI-compatible server did not start within {timeout_s}s.")
 
 
-def verify_gpu_offload() -> None:
-    """Assert llama_cpp supports GPU offload before starting evaluation."""
-    import llama_cpp  # type: ignore[import-not-found]
+def build_cuda_env() -> dict[str, str]:
+    """Return a copy of os.environ with CUDA library directories prepended to LD_LIBRARY_PATH."""
+    import site
 
-    has_gpu = bool(getattr(llama_cpp, "llama_supports_gpu_offload", lambda: False)())
-    if not has_gpu:
-        raise RuntimeError(
-            "llama_cpp.llama_supports_gpu_offload() returned False! "
-            "Refusing to run benchmark on CPU. Install a CUDA-enabled llama-cpp-python wheel."
-        )
+    candidates: list[str] = [
+        "/usr/local/cuda/lib64",
+        *sorted(glob.glob("/usr/local/cuda-12*/lib64")),
+    ]
+    site_dirs = list(site.getsitepackages())
+    try:
+        user_site = site.getusersitepackages()
+        if user_site:
+            site_dirs.append(user_site)
+    except Exception:
+        pass
+    for sp in site_dirs:
+        candidates.extend(sorted(glob.glob(f"{sp}/nvidia/*/lib")))
+
+    existing = [p for p in candidates if Path(p).is_dir()]
+    deduped = list(dict.fromkeys(existing))
+
+    env = os.environ.copy()
+    current_ld = env.get("LD_LIBRARY_PATH", "")
+    parts = [*deduped, *([current_ld] if current_ld else [])]
+    env["LD_LIBRARY_PATH"] = ":".join(parts)
+    if deduped:
+        print(f"[cuda] Prepended {len(deduped)} CUDA lib dirs to LD_LIBRARY_PATH")
+    return env
+
+
+def verify_gpu_offload(cuda_env: dict[str, str]) -> None:
+    """Assert llama_cpp supports GPU offload in a fresh subprocess with cuda_env."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import llama_cpp; assert llama_cpp.llama_supports_gpu_offload(), "
+            "'llama_supports_gpu_offload() returned False'",
+        ],
+        env=cuda_env,
+        check=True,
+    )
     print("[gpu] llama_cpp.llama_supports_gpu_offload() == True")
 
 
@@ -305,7 +340,8 @@ def upload_results_to_hf(out_dir: Path, model_id: str, token: str) -> None:
 
 def main() -> None:
     """Run Kaggle GPU evaluation across configured models and bilingual suites."""
-    verify_gpu_offload()
+    cuda_env = build_cuda_env()
+    verify_gpu_offload(cuda_env)
     hf_token = load_hf_token()
     weights_dir = Path("/kaggle/working/weights")
     runs_root = Path("/kaggle/working/runs")
@@ -332,7 +368,8 @@ def main() -> None:
                 "4096",
                 "--chat_format",
                 "qwen",
-            ]
+            ],
+            env=cuda_env,
         )
         try:
             wait_for_server(base_url)

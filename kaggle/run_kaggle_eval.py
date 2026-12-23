@@ -214,7 +214,7 @@ def verify_gpu_offload() -> None:
 
 
 def smoke_check_server(base_url: str, model_id: str) -> None:
-    """Hard pre-flight gate: send 1 real tool-calling request and require >= 1 parsed call in < 15s."""
+    """Hard pre-flight gate: require >= 1 parsed tool call in < 15s."""
     from mcp_eval.adapters.openai_compatible import parse_fallback_tool_calls
 
     payload: dict[str, Any] = {
@@ -258,7 +258,10 @@ def smoke_check_server(base_url: str, model_id: str) -> None:
         raise RuntimeError(
             f"Smoke gate failed for {model_id}: took {elapsed_s:.2f}s (>= 15s limit)."
         )
-    print(f"[smoke] Tool-calling gate PASSED for {model_id} in {elapsed_s:.2f}s ({len(tool_calls)} call)")
+    print(
+        f"[smoke] Tool-calling gate PASSED for {model_id} "
+        f"in {elapsed_s:.2f}s ({len(tool_calls)} call)"
+    )
 
 
 def upload_results_to_hf(out_dir: Path, model_id: str, token: str) -> None:

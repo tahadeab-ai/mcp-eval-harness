@@ -12,6 +12,14 @@ from urllib.parse import urlparse
 
 import httpx
 
+from mcp_eval.adapters.base import BaseAdapter
+from mcp_eval.core.contracts import (
+    ModelCapabilities,
+    ModelTurn,
+    TaskSpec,
+    ToolCallRequest,
+)
+
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _TOOL_CALL_TAG_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL | re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"```json\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
@@ -64,13 +72,6 @@ def parse_fallback_tool_calls(content: str | None) -> tuple[list[ToolCallRequest
 
     return parsed, cleaned
 
-from mcp_eval.adapters.base import BaseAdapter
-from mcp_eval.core.contracts import (
-    ModelCapabilities,
-    ModelTurn,
-    TaskSpec,
-    ToolCallRequest,
-)
 
 DEFAULT_ALLOWED_BASE_URL_HOSTS: frozenset[str] = frozenset(
     {

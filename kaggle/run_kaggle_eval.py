@@ -60,23 +60,44 @@ def bootstrap_environment() -> None:
     print("[bootstrap] Installing mcp-eval-harness and huggingface_hub...")
     _run_pip(["-e", str(REPO_DIR), "huggingface_hub"])
 
-    print("[bootstrap] Installing llama-cpp-python[server]...")
+    print("[bootstrap] Installing llama-cpp-python[server] with CUDA...")
     installed = False
     for index_url in (
         "https://abetlen.github.io/llama-cpp-python/whl/cu124",
         "https://abetlen.github.io/llama-cpp-python/whl/cu122",
     ):
         res = _run_pip(
-            ["llama-cpp-python[server]", "--extra-index-url", index_url],
+            [
+                "llama-cpp-python[server]",
+                "--only-binary=llama-cpp-python",
+                "--extra-index-url",
+                index_url,
+            ],
             check=False,
         )
         if res.returncode == 0:
-            print(f"[bootstrap] Installed llama-cpp-python[server] from {index_url}")
+            print(f"[bootstrap] Installed CUDA wheel from {index_url}")
             installed = True
             break
     if not installed:
-        print("[bootstrap] CUDA wheel fallback: installing standard llama-cpp-python[server]")
-        _run_pip(["llama-cpp-python[server]"], check=True)
+        print("[bootstrap] No matching CUDA wheel for this Python; building with GGML_CUDA=on...")
+        env = os.environ.copy()
+        env["CMAKE_ARGS"] = "-DGGML_CUDA=on"
+        env["FORCE_CMAKE"] = "1"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "-q",
+                "--no-cache-dir",
+                "llama-cpp-python[server]",
+            ],
+            env=env,
+            text=True,
+            check=True,
+        )
 
     src_path = str(REPO_DIR / "src")
     if src_path not in sys.path:

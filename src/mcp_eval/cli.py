@@ -13,7 +13,7 @@ from rich.table import Table
 
 from mcp_eval.adapters.mock import MockAdapter
 from mcp_eval.adapters.openai_compatible import OpenAICompatibleAdapter
-from mcp_eval.core.contracts import QualityGatePolicy, RunSummary, SuiteSpec
+from mcp_eval.core.contracts import ModelCapabilities, QualityGatePolicy, RunSummary, SuiteSpec
 from mcp_eval.core.runner import run_suite
 from mcp_eval.evaluation.metrics import build_run_summary
 from mcp_eval.evaluation.regression import evaluate_quality_gates
@@ -61,6 +61,11 @@ def run_cmd(
         "http://localhost:11434/v1", "--base-url", help="OpenAI-compatible base URL."
     ),
     model: str = typer.Option("qwen2.5:7b", "--model", help="Model name for openai_compatible."),
+    mode: Literal["native_tool_calling", "prompt_based", "constrained"] = typer.Option(
+        "native_tool_calling",
+        "--mode",
+        help="Tool-calling mode for openai_compatible adapter.",
+    ),
 ) -> None:
     """Run a benchmark suite against an MCP server and export reports."""
     suite_spec = _load_suite(suite)
@@ -68,7 +73,11 @@ def run_cmd(
         model_adapter = MockAdapter(profile=profile)
         active_profile: str | None = profile
     else:
-        model_adapter = OpenAICompatibleAdapter(base_url=base_url, model=model)
+        model_adapter = OpenAICompatibleAdapter(
+            base_url=base_url,
+            model=model,
+            capabilities=ModelCapabilities(mode=mode),
+        )
         active_profile = model
 
     results = asyncio.run(run_suite(suite=suite_spec, adapter=model_adapter, out_dir=out, k=k))

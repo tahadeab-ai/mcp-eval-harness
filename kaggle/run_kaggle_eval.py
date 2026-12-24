@@ -414,11 +414,24 @@ def main() -> None:
                         base_url,
                         "--model",
                         model_id,
+                        "--mode",
+                        "prompt_based",
                         "--out",
                         str(out_dir),
                     ],
                     check=True,
                 )
+                summary_path = out_dir / "summary.json"
+                if model_id == "qwen2.5-3b-instruct" and summary_path.exists():
+                    import json
+
+                    summary_data = json.loads(summary_path.read_text(encoding="utf-8"))
+                    tool_lat = float(summary_data["overall"]["mean_tool_latency_ms"])
+                    assert tool_lat > 0.0, (
+                        f"Expected mean_tool_latency_ms > 0 for {model_id}/{suite_name}, "
+                        f"got {tool_lat}"
+                    )
+                    print(f"[verify] {model_id}/{suite_name} mean_tool_latency_ms={tool_lat:.3f}")
                 if hf_token:
                     upload_results_to_hf(out_dir, model_id, hf_token)
         finally:

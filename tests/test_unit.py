@@ -382,3 +382,15 @@ def test_prompt_based_tools_injection() -> None:
     assert "<tools>" in msg["content"] and "</tools>" in msg["content"]
     assert "search_contacts" in msg["content"]
     assert "<tool_call>" in msg["content"]
+
+
+def test_openai_adapter_mode_capability() -> None:
+    from mcp_eval.adapters.openai_compatible import OpenAICompatibleAdapter
+    from mcp_eval.core.contracts import ModelCapabilities
+
+    adapter = OpenAICompatibleAdapter(
+        base_url="http://127.0.0.1:8000/v1",
+        model="qwen2.5-3b-instruct",
+        capabilities=ModelCapabilities(mode="prompt_based"),
+    )
+    assert adapter.capabilities.mode == "prompt_based"

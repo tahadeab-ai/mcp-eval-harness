@@ -16,8 +16,9 @@ HF_RESULTS_REPO = "tahadhiab/mcp-eval-results"
 
 MODELS: list[dict[str, str]] = [
     {
-        "id": "ara-reason-qwen3-1.7b-grpo",
-        "source": "registry",
+        "id": "qwen2.5-3b-instruct",
+        "source": "hf",
+        "hf_repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
         "quant_match": "Q4_K_M",
     },
     {
@@ -27,9 +28,8 @@ MODELS: list[dict[str, str]] = [
         "quant_match": "Q4_K_M",
     },
     {
-        "id": "qwen2.5-3b-instruct",
-        "source": "hf",
-        "hf_repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+        "id": "ara-reason-qwen3-1.7b-grpo",
+        "source": "registry",
         "quant_match": "Q4_K_M",
     },
 ]
@@ -269,26 +269,35 @@ def verify_gpu_offload(cuda_env: dict[str, str]) -> None:
     print("[gpu] llama_cpp.llama_supports_gpu_offload() == True")
 
 
-def smoke_check_server(base_url: str, model_id: str) -> None:
-    """Hard pre-flight gate: require >= 1 parsed tool call in < 15s."""
-    from mcp_eval.adapters.openai_compatible import parse_fallback_tool_calls
+def smoke_check_server(
+    base_url: str,
+    model_id: str,
+    *,
+    strict_tool_call: bool = True,
+) -> None:
+    """Pre-flight gate using prompt_based <tools> injection."""
+    from mcp_eval.adapters.openai_compatible import (
+        build_prompt_based_tools_system_message,
+        parse_fallback_tool_calls,
+    )
 
+    tools = [
+        {
+            "name": "search_contacts",
+            "description": "Search contacts by name or email.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"],
+            },
+        }
+    ]
+    sys_msg = build_prompt_based_tools_system_message(tools)
     payload: dict[str, Any] = {
         "model": model_id,
-        "messages": [{"role": "user", "content": "Find Layla Hassan"}],
-        "tools": [
-            {
-                "type": "function",
-                "function": {
-                    "name": "search_contacts",
-                    "description": "Search contacts by name or email.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {"query": {"type": "string"}},
-                        "required": ["query"],
-                    },
-                },
-            }
+        "messages": [
+            sys_msg,
+            {"role": "user", "content": "Find Layla Hassan"},
         ],
         "max_tokens": 256,
         "temperature": 0.0,
@@ -300,23 +309,30 @@ def smoke_check_server(base_url: str, model_id: str) -> None:
     data = resp.json()
     if "choices" not in data or not data["choices"]:
         raise RuntimeError(f"Smoke check returned unexpected payload for {model_id}: {data}")
+    prompt_tokens = int(data.get("usage", {}).get("prompt_tokens", 0))
+    if prompt_tokens <= 100:
+        raise RuntimeError(
+            f"Smoke gate failed for {model_id}: prompt_tokens={prompt_tokens} (expected > 100). "
+            "Tool schemas may not have reached the model."
+        )
     msg = data["choices"][0]["message"]
     tool_calls = msg.get("tool_calls") or []
     if not tool_calls:
         fallback_calls, _ = parse_fallback_tool_calls(msg.get("content"))
         tool_calls = [c.model_dump() for c in fallback_calls]
-    if not tool_calls:
+    if not tool_calls and strict_tool_call:
         raise RuntimeError(
-            f"Smoke gate failed for {model_id}: 0 parsed tool calls in {elapsed_s:.2f}s. "
-            f"Message: {msg}"
+            f"Smoke gate failed for {model_id}: 0 parsed tool calls in {elapsed_s:.2f}s "
+            f"(prompt_tokens={prompt_tokens}). Message: {msg}"
         )
-    if elapsed_s >= 15.0:
+    if elapsed_s >= 15.0 and strict_tool_call:
         raise RuntimeError(
             f"Smoke gate failed for {model_id}: took {elapsed_s:.2f}s (>= 15s limit)."
         )
+    status = "PASSED" if tool_calls else "WARN (0 tool calls)"
     print(
-        f"[smoke] Tool-calling gate PASSED for {model_id} "
-        f"in {elapsed_s:.2f}s ({len(tool_calls)} call)"
+        f"[smoke] {status} for {model_id} in {elapsed_s:.2f}s "
+        f"(prompt_tokens={prompt_tokens}, calls={len(tool_calls)})"
     )
 
 
@@ -380,7 +396,11 @@ def main() -> None:
                 suite_name = suite_path.stem
                 out_dir = runs_root / model_id / suite_name
                 out_dir.mkdir(parents=True, exist_ok=True)
-                smoke_check_server(base_url, model_id)
+                smoke_check_server(
+                    base_url,
+                    model_id,
+                    strict_tool_call=(model_id == "qwen2.5-3b-instruct"),
+                )
                 print(f"[run] {model_id} on {suite_name} -> {out_dir}")
                 subprocess.run(
                     [

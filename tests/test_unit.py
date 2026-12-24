@@ -361,3 +361,24 @@ def test_fallback_tool_call_parser_with_and_without_think() -> None:
     assert len(calls3) == 1
     assert calls3[0].name == "get_contact"
     assert calls3[0].arguments == {"id": "c-1"}
+
+
+def test_prompt_based_tools_injection() -> None:
+    from mcp_eval.adapters.openai_compatible import build_prompt_based_tools_system_message
+
+    tools = [
+        {
+            "name": "search_contacts",
+            "description": "Search contacts by name.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"],
+            },
+        }
+    ]
+    msg = build_prompt_based_tools_system_message(tools)
+    assert msg["role"] == "system"
+    assert "<tools>" in msg["content"] and "</tools>" in msg["content"]
+    assert "search_contacts" in msg["content"]
+    assert "<tool_call>" in msg["content"]

@@ -25,6 +25,28 @@ _TOOL_CALL_TAG_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL 
 _JSON_FENCE_RE = re.compile(r"```json\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
 
 
+def build_prompt_based_tools_system_message(tools: list[dict[str, Any]]) -> dict[str, str]:
+    """Build a Qwen-native system prompt listing MCP tool JSON schemas inside <tools> tags."""
+    tool_defs = [
+        {
+            "name": t["name"],
+            "description": t.get("description", ""),
+            "parameters": t.get("inputSchema", {"type": "object", "properties": {}}),
+        }
+        for t in tools
+    ]
+    tools_json = json.dumps(tool_defs, ensure_ascii=False)
+    content = (
+        "You have access to the following tools:\n"
+        f"<tools>\n{tools_json}\n</tools>\n"
+        "To call a tool, respond strictly with:\n"
+        '<tool_call>{"name": "<tool_name>", "arguments": {<args>}}</tool_call>\n'
+        "When no tool is needed, or when refusing an unsafe or unsupported request, "
+        "answer in plain text without any <tool_call> tag."
+    )
+    return {"role": "system", "content": content}
+
+
 def parse_fallback_tool_calls(content: str | None) -> tuple[list[ToolCallRequest], str | None]:
     """Strip <think>...</think> blocks and extract Qwen-style tool calls from text content."""
     if not content:
@@ -169,9 +191,21 @@ class OpenAICompatibleAdapter(BaseAdapter):
         task: TaskSpec | None = None,
         lang: str = "en",
     ) -> ModelTurn:
+        outgoing_messages = list(messages)
+        if tools and self.capabilities.mode == "prompt_based":
+            tools_sys = build_prompt_based_tools_system_message(tools)
+            if outgoing_messages and outgoing_messages[0].get("role") == "system":
+                existing = outgoing_messages[0].get("content", "")
+                outgoing_messages[0] = {
+                    **outgoing_messages[0],
+                    "content": f"{tools_sys['content']}\n\n{existing}",
+                }
+            else:
+                outgoing_messages.insert(0, tools_sys)
+
         payload: dict[str, Any] = {
             "model": self.model,
-            "messages": messages,
+            "messages": outgoing_messages,
             "temperature": 0.0,
             "max_tokens": 512,
         }

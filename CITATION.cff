@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+title: "mcp-eval-harness: Bilingual Local-First Evaluation Framework for MCP Tool Calling"
+type: software
+authors:
+  - given-names: "Taha Mohammed Mohammed Saleh"
+    family-names: "Dhiab"
+    affiliation: "Thamar University"
+    email: "tahadeab60@gmail.com"
+repository-code: "https://github.com/tahadeab-ai/mcp-eval-harness"
+license: Apache-2.0
+version: "0.2.0"
+date-released: "2026-12-22"

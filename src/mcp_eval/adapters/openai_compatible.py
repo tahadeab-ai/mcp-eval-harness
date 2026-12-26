@@ -191,7 +191,18 @@ class OpenAICompatibleAdapter(BaseAdapter):
         task: TaskSpec | None = None,
         lang: str = "en",
     ) -> ModelTurn:
-        outgoing_messages = list(messages)
+        outgoing_messages: list[dict[str, Any]] = []
+        for m in messages:
+            if self.capabilities.mode == "prompt_based" and m.get("role") == "tool":
+                outgoing_messages.append(
+                    {
+                        "role": "user",
+                        "content": f"<tool_response>\n{m.get('content', '')}\n</tool_response>",
+                    }
+                )
+            else:
+                outgoing_messages.append(m)
+
         if tools and self.capabilities.mode == "prompt_based":
             tools_sys = build_prompt_based_tools_system_message(tools)
             if outgoing_messages and outgoing_messages[0].get("role") == "system":

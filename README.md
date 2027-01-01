@@ -81,3 +81,7 @@ Full verified artifacts (`results.jsonl`, `traces.jsonl`, `summary.json`, `resul
 
 - **v0.1.0**: Local-first MCP stdio/HTTP harness, 25-pair AR/EN suite, 4-layer deterministic grader, offline replay, quality gates, HTML/CSV/JSON reporting.
 - **v0.2.0** (Current): Pure-Arabic entity suite (`benchmarks/arabic_pure_v1.yaml`), `tahadeab-ai/edge-modelops-registry` OTA manifest & SHA-256 verification (`mcp-eval list-registry-models`), and Kaggle T4x2 GPU evaluation pipeline (`kaggle/run_kaggle_eval.py`).
+
+---
+
+**Author:** Taha Dhiab (`tahadeab60@gmail.com`) · [GitHub](https://github.com/tahadeab-ai) · [Hugging Face](https://huggingface.co/tahadhiab) · [LinkedIn](https://www.linkedin.com/in/taha-dhiab)
